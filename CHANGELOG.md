@@ -2,7 +2,7 @@
 
 Notable changes per release. Dates are the tag date.
 
-## Unreleased
+## 2.3.1 - 2026-12-17
 
 ### Fixed
 
