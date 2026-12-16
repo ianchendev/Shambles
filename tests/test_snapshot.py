@@ -10,7 +10,8 @@ import json
 import pytest
 
 from conftest import posix_only
-from helpers import (DAY_MS, NOW, healthy_ms, make_claude_json,
+from helpers import (DAY_MS, NOW, healthy_ms, make_claude_chats_follow,
+                     make_claude_json,
                      make_live_claude_login, make_profile)
 from shambles import providers, state
 from shambles.app import cli, snapshot as snap
@@ -277,6 +278,7 @@ def test_switch_json_keeps_the_native_shell_contract(paths, capsys):
     make_profile(paths, "claude", "Work", active=True)
     make_profile(paths, "claude", "Personal", token=False)
     make_live_claude_login(paths)
+    make_claude_chats_follow(paths)
 
     assert cli.main(["--home", str(paths.home), "switch", "claude",
                      "Personal", "--json"]) == 0
@@ -322,6 +324,7 @@ def test_switch_text_keeps_provider_and_login_hint(paths, capsys):
     make_profile(paths, "claude", "Work", active=True)
     make_profile(paths, "claude", "Personal", token=False)
     make_live_claude_login(paths)
+    make_claude_chats_follow(paths)
 
     assert cli.main(["--home", str(paths.home), "switch", "claude",
                      "Personal"]) == 0

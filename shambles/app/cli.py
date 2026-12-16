@@ -20,6 +20,7 @@ import argparse
 import json
 import sys
 
+from .. import chats
 from .. import diagnose
 from .. import providers as registry
 from .. import settings
@@ -33,10 +34,10 @@ EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_USAGE = 2
 
-#: Every setting ``config`` will read or write. One so far, and the list is
-#: printed verbatim when somebody names a key that is not in it, so a typo
-#: gets told what to type instead of what went wrong.
-CONFIG_KEYS = (settings.UPDATE_CHECK,)
+#: Every setting ``config`` will read or write. The list is printed verbatim
+#: when somebody names a key that is not in it, so a typo gets told what to
+#: type instead of what went wrong.
+CONFIG_KEYS = (settings.UPDATE_CHECK, settings.CHATS_FOLLOW_SWITCH)
 
 #: What ``true`` and ``false`` are allowed to look like: exactly those two
 #: words. :func:`shambles.settings.update_check_enabled` counts only a JSON
@@ -48,6 +49,10 @@ CONFIG_BOOLEANS = {"true": True, "false": False}
 CONFIG_USAGE = """\
 shambles config get update.check   print whether update checks are on
 shambles config set update.check true|false
+shambles config get claude.chats_follow_switch
+                                   print whether open Claude Code chats
+                                   carry on with the account you switch to
+shambles config set claude.chats_follow_switch true|false
 """
 
 #: Printed after a listing that found nothing anywhere. A fresh install is
@@ -65,6 +70,29 @@ UPDATE_CHECK_ON = (
 )
 
 UPDATE_CHECK_OFF = "Update checks are off. Shambles will not contact GitHub."
+
+#: Said when open Claude Code chats are set to follow a switch again.
+CHATS_FOLLOW_ON = ("Claude Code chats that are already open will carry on "
+                   "with the account you switch to.")
+
+#: Said when they are set to ask instead. A chat that is open now may keep
+#: the settings it started with until it restarts.
+CHATS_FOLLOW_OFF = ("Claude Code chats that are already open will ask before "
+                    "carrying on with another account after a switch. A chat "
+                    "open right now may not change until it restarts.")
+
+#: Why turning it on did not take, per :mod:`shambles.chats` status.
+CHATS_FOLLOW_BLOCKED = {
+    "kept_off": ("{variable} is already set in {file}, so Shambles leaves it "
+                 "as it is. Remove it there to let Shambles manage it."),
+    "unreadable": ("{file} is not a JSON object Shambles can read, so it was "
+                   "left alone. Run 'shambles doctor' for more."),
+    "no_folder": ("Claude Code has no settings folder here yet. Shambles "
+                  "will add the setting the next time it switches Claude "
+                  "Code."),
+    "unwritable": ("{file} could not be written. Shambles will try again the "
+                   "next time it switches Claude Code."),
+}
 
 
 #: What a person at this prompt does next, per notice code. The snapshot says
@@ -366,10 +394,17 @@ def cmd_config(args) -> int:
     return EXIT_USAGE
 
 
+#: How each setting in :data:`CONFIG_KEYS` is read.
+CONFIG_READERS = {
+    settings.UPDATE_CHECK: settings.update_check_enabled,
+    settings.CHATS_FOLLOW_SWITCH: settings.chats_follow_switch,
+}
+
+
 def cmd_config_get(args) -> int:
     if args.key not in CONFIG_KEYS:
         return _unknown_key(args.key)
-    print("true" if settings.update_check_enabled(_paths(args)) else "false")
+    print("true" if CONFIG_READERS[args.key](_paths(args)) else "false")
     return EXIT_OK
 
 
@@ -392,13 +427,43 @@ def cmd_config_set(args) -> int:
         return EXIT_USAGE
 
     enabled = CONFIG_BOOLEANS[args.value]
+    paths = _paths(args)
     try:
-        settings.set_update_check(_paths(args), enabled)
+        if args.key == settings.CHATS_FOLLOW_SWITCH:
+            settings.set_chats_follow_switch(paths, enabled)
+        else:
+            settings.set_update_check(paths, enabled)
     except OSError as exc:
         return _fail(args, "unwritable",
                      f"Could not save {args.key}: {exc.strerror or exc}.")
-    print(UPDATE_CHECK_ON if enabled else UPDATE_CHECK_OFF)
+    if args.key == settings.CHATS_FOLLOW_SWITCH:
+        print(_chats_follow(paths, enabled))
+    else:
+        print(UPDATE_CHECK_ON if enabled else UPDATE_CHECK_OFF)
     return EXIT_OK
+
+
+def _chats_follow(paths, enabled: bool) -> str:
+    """Make Claude Code's settings match the setting just saved, and say how
+    that went.
+
+    Turning it on adds the key now rather than at the next switch, so a chat
+    started after this command already has it.
+    """
+    if not enabled:
+        chats.withdraw(paths)
+        return CHATS_FOLLOW_OFF
+    claude = registry.load("claude")
+    chats.apply(paths, claude)
+    file = chats.settings_file(claude, home=paths.home)
+    state = chats.status(claude, home=paths.home)
+    if state == chats.ON:
+        return CHATS_FOLLOW_ON
+    if state == chats.OFF:
+        state = "unwritable" if file.parent.is_dir() else "no_folder"
+    blocked = CHATS_FOLLOW_BLOCKED[state].format(variable=chats.VARIABLE,
+                                                 file=file)
+    return CHATS_FOLLOW_ON + " " + blocked
 
 
 def _unknown_key(key: str) -> int:
@@ -489,12 +554,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     reading = actions.add_parser("get", parents=[common],
                                  help="print a setting's current value")
-    reading.add_argument("key", help="update.check")
+    reading.add_argument("key", help=" or ".join(CONFIG_KEYS))
     reading.set_defaults(func=cmd_config_get)
 
     writing = actions.add_parser("set", parents=[common],
                                  help="change a setting")
-    writing.add_argument("key", help="update.check")
+    writing.add_argument("key", help=" or ".join(CONFIG_KEYS))
     writing.add_argument("value", help="true or false")
     writing.set_defaults(func=cmd_config_set)
 

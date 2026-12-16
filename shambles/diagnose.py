@@ -126,6 +126,7 @@ def diagnose(paths, providers, *, platform=sys.platform, env=None,
         found.extend(_provider_findings(paths, provider, platform=platform,
                                         env=env, which=which, wsl=wsl))
         found.extend(_reach_findings(paths, provider, running=running))
+        found.extend(_chats_findings(paths, provider))
 
     if platform == "win32" and any(p.id == "claude" for p in providers):
         found.extend(_old_credman_findings(credman))
@@ -225,6 +226,55 @@ def _provider_findings(paths, provider, *, platform, env, which, wsl):
                 "and a separate login, which a switch made here does not "
                 "touch."))
     return found
+
+
+def _chats_findings(paths, provider):
+    """Whether Claude Code chats already open carry on after a switch.
+
+    Since Claude Code 2.1.339 they stop and ask unless
+    ``CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG`` is set; :mod:`shambles.chats` sets
+    it. Said only where Claude Code has a settings folder.
+    """
+    from . import chats, settings
+    if provider.id != "claude":
+        return []
+    try:
+        file = chats.settings_file(provider, home=paths.home)
+        if not file.parent.is_dir():
+            return []
+        state = chats.status(provider, home=paths.home)
+    except (OSError, ValueError):
+        return []
+    off = "shambles config set claude.chats_follow_switch false"
+    on = "shambles config set claude.chats_follow_switch true"
+    if state == chats.UNREADABLE:
+        return [Finding(
+            WARNING, provider.id, "chats_follow_switch",
+            f"{file} is not Claude Code settings Shambles can read (a JSON "
+            f"object, with env as an object), so it cannot set "
+            f"{chats.VARIABLE} there. After a switch, chats that were already "
+            "open will ask before carrying on with the new account.")]
+    if state == chats.ON:
+        theirs = str(file) not in chats.owned(paths)
+        how = ("You set it yourself, so Shambles leaves it there."
+               if theirs else f"To have them ask instead: {off}")
+        message = ("Claude Code chats that are already open carry on with the "
+                   f"account you switch to ({chats.VARIABLE} in {file}). "
+                   + how)
+    elif state == chats.KEPT_OFF:
+        message = (f"{file} sets {chats.VARIABLE} to something other than 1, "
+                   "so after a switch, chats that were already open ask "
+                   "before carrying on with the new account. Shambles leaves "
+                   "your value alone.")
+    elif settings.chats_follow_switch(paths):
+        message = (f"Shambles will add {chats.VARIABLE} to {file} at the next "
+                   "Claude Code switch, so chats that are already open carry "
+                   "on with the new account.")
+    else:
+        message = ("After a switch, Claude Code chats that were already open "
+                   "ask before carrying on with the new account. To have them "
+                   f"carry on: {on}")
+    return [Finding(INFO, provider.id, "chats_follow_switch", message)]
 
 
 def _reach_findings(paths, provider, *, running):

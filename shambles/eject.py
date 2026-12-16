@@ -16,7 +16,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import state, switcher
+from . import chats, state, switcher
 from .errors import ShamblesError
 from .stores.base import StoreUnavailableError
 
@@ -51,6 +51,8 @@ class Plan:
     #: Shambles' own bookkeeping files that were deleted from ~/.claude.
     #: Never a credential -- see OWN_FILES_IN_CLAUDE.
     removed: list = field(default_factory=list)
+    #: Whether the line Shambles added to Claude Code's settings came out.
+    chats_withdrawn: bool = False
 
 
 def survey(paths, providers, *, platform: str = sys.platform) -> Plan:
@@ -118,6 +120,10 @@ def run(paths, providers, *, platform: str = sys.platform,
             target.unlink()
             plan.removed.append(str(target))
 
+    # The one line Shambles may have added to Claude Code's settings.json, and
+    # only while it still says what Shambles wrote.
+    plan.chats_withdrawn = chats.withdraw(paths)
+
     return plan
 
 
@@ -133,6 +139,11 @@ def summary(plan: Plan) -> str:
         elif entry.other_profiles or entry.active:
             lines.append(f"{entry.display_name} has no credentials, so it will "
                          f"ask you to sign in. Nothing was deleted to cause that.")
+
+    if plan.chats_withdrawn:
+        lines.append(f"Shambles took {chats.VARIABLE} back out of Claude "
+                     "Code's settings, so open chats will ask again before "
+                     "carrying on with another account.")
 
     parked = sorted({name for entry in plan.providers
                      for name in entry.other_profiles})

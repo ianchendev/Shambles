@@ -63,6 +63,29 @@ def set_update_check(paths, enabled: bool) -> None:
     save_settings(paths, data)
 
 
+#: Whether chats already open in Claude Code carry on with the account a
+#: switch moves to, as they did before Claude Code 2.1.339 began asking.
+#: On unless turned off -- carrying on is what a switch is for. See
+#: :mod:`shambles.chats` for what turning it on changes and how it is undone.
+CHATS_FOLLOW_SWITCH = "claude.chats_follow_switch"
+
+
+def chats_follow_switch(paths) -> bool:
+    """On unless the file holds a JSON ``false``.
+
+    The opposite of :func:`update_check_enabled`, on purpose: that switch
+    decides whether Shambles talks to the internet, where a guess must read
+    as "no"; this one keeps the behaviour switching has always had.
+    """
+    return load_settings(paths).get(CHATS_FOLLOW_SWITCH) is not False
+
+
+def set_chats_follow_switch(paths, enabled: bool) -> None:
+    data = load_settings(paths)
+    data[CHATS_FOLLOW_SWITCH] = bool(enabled)
+    save_settings(paths, data)
+
+
 #: Which colours the window draws in. ``system`` follows the desktop where
 #: the toolkit can tell what it is; under WSLg it cannot, which is why this
 #: is a stored choice at all rather than something read from the OS.

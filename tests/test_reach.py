@@ -233,13 +233,15 @@ def test_a_codex_switch_says_its_background_service_kept_the_old_account(
 def test_a_claude_switch_does_not_list_processes(paths, monkeypatch):
     """Claude Code re-reads a changed login itself; no process is asked
     about, and nothing is said about running sessions."""
-    from helpers import make_claude_json, make_live_claude_login, make_profile
+    from helpers import (make_claude_chats_follow, make_claude_json,
+                         make_live_claude_login, make_profile)
     from shambles.app.service import ShamblesService
 
     make_profile(paths, "claude", "Work", email="w@example.test", active=True)
     make_profile(paths, "claude", "Dev", email="d@example.test")
     make_claude_json(paths, email="w@example.test")
     make_live_claude_login(paths, access_token="tok-Work")
+    make_claude_chats_follow(paths)
     monkeypatch.setattr(login, "running_programs",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError))
     app = ShamblesService(
