@@ -29,9 +29,13 @@ protects your data.
    5  record it:  ~/.shambles/claude/active  ←  "Personal"
 ```
 
-A **running** session does not notice. It holds the token it loaded at
-startup. Start a new `claude` session, or run *Developer: Reload Window* in
-VS Code.
+A **running** session picks up the new login at its next message: Claude
+Code re-reads it. Since Claude Code 2.1.339 a chat then stops and asks before
+carrying on under a different account, unless
+`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG` is set. Shambles sets it in
+`~/.claude/settings.json` the first time it switches Claude Code; see
+[Open Claude Code chats after a switch](../README.md#open-claude-code-chats-after-a-switch)
+for what that changes and how to turn it off.
 
 ### The CLI and the VS Code extension both follow
 
@@ -75,7 +79,8 @@ belongs to the machine and stays shared.
 |---|---|
 | `~/.claude/.credentials.json` | swapped. The only file that moves |
 | `~/.claude.json` | only `oauthAccount` and `cachedUsageUtilization` spliced |
-| `~/.claude/projects/`, `plugins/`, `file-history/`, `settings.json` | **never touched** |
+| `~/.claude/settings.json` | one key added to its `env` block, `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG`, unless you set it yourself. Removed again by `shambles config set claude.chats_follow_switch false` or eject |
+| `~/.claude/projects/`, `plugins/`, `file-history/` | **never touched** |
 | `~/.codex/auth.json` | swapped. Codex's whole login, identity included |
 | `~/.shambles/<provider>/<Name>/credentials.json` | that account's tokens |
 | `~/.shambles/<provider>/<Name>/credentials.json.previous` | the login that file last replaced with a different one, kept in case it was filed under the wrong account. Rename it back over `credentials.json` to undo |

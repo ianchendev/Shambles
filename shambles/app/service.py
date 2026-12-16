@@ -1,9 +1,10 @@
 """Structured data exchanged by the application service boundary."""
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 import os
 import threading
 
+from .. import chats
 from .. import eject as eject_mod
 from .. import login
 from .. import migrate as migrate_mod
@@ -490,8 +491,10 @@ class ShamblesService:
                                       platform=self.platform)
             switcher.switch(self.paths, provider, account,
                             platform=self.platform, on_wait=on_wait)
+            said = self._switch_warnings(provider, account)
+            added = chats.apply(self.paths, provider)
             return self._result(True, "switch", f"Switched to {account}.",
-                                warnings=self._switch_warnings(provider, account))
+                                warnings=(*said, *([added] if added else ())))
         except ShamblesError as exc:
             return self._failure("switch", exc)
 
@@ -727,6 +730,14 @@ class ShamblesService:
                    device=False, on_device_code=None):
         action = "add" if adding else "login"
         provider = self._provider(provider_id)
+        # A sign-in makes another account live for its length, so chats
+        # already open meet the same check a switch would put them to.
+        added = chats.apply(self.paths, provider)
+        if added:
+            given = on_done
+
+            def on_done(result):
+                given(replace(result, warnings=(*result.warnings, added)))
         process = None
         completed = threading.Event()
         cancelled = threading.Event()
@@ -924,6 +935,10 @@ class ShamblesService:
                 f"{variable} is set in this environment, so a terminal "
                 f"started from here reads its login from {override}, not the "
                 "one Shambles just switched. VS Code is unaffected.")
+        if (provider.id == "claude"
+                and not settings_mod.chats_follow_switch(self.paths)
+                and chats.status(provider, home=self.paths.home) != chats.ON):
+            said.append(chats.WILL_ASK.format(target=account))
         # M1. Only Codex is asked about running processes: its code keeps a
         # loaded login until restarted, where Claude Code re-reads a changed
         # one at its next request.

@@ -111,6 +111,14 @@ def make_live_claude_login(paths, refresh_expires_ms=None,
 
 # -- codex --------------------------------------------------------------
 
+def make_claude_chats_follow(paths):
+    """Claude Code's settings already let open chats follow a switch, as
+    after the first switch Shambles makes. Tests about something else use it
+    so the one-time note that switch prints is not in their output."""
+    write_json(paths.claude_dir / "settings.json",
+               {"env": {"CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG": "1"}})
+
+
 def jwt(claims: dict) -> str:
     """An unsigned JWT. Signatures are never verified -- see CodexProvider."""
     def segment(payload: dict) -> str:

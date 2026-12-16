@@ -395,6 +395,7 @@ usage and changes nothing.
 | `shambles doctor --json` | The same findings, for scripts |
 | `shambles config get update.check` | Prints `true` or `false` |
 | `shambles config set update.check true` | Turn release notices on or off |
+| `shambles config set claude.chats_follow_switch false` | Have open Claude Code chats ask before carrying on after a switch. `true` (the default) lets them carry on. See [open chats](#open-claude-code-chats-after-a-switch) |
 | `shambles --version` | The version, one line on stdout |
 | `shambles --help` | The usage message |
 
@@ -644,6 +645,38 @@ window shows no notice and does no lookup.
 
 ---
 
+## Open Claude Code chats after a switch
+
+Claude Code 2.1.339 and later ties each chat to the account it started on.
+Switch, send a message in a chat that was already open, and Claude Code
+stops: *"Nothing was sent: This session can't continue on your current
+sign-in"*, with **Continue in a copy** in VS Code and a prompt in the
+terminal.
+
+Claude Code has its own documented setting to turn that check off,
+`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG`. The first time Shambles switches Claude
+Code, it adds that one line to the `env` block of `~/.claude/settings.json`
+(`$CLAUDE_CONFIG_DIR/settings.json` if you moved it) and says so. From then
+on, chats carry on with the account you switched to, as they did before
+2.1.339. A chat that was already open when the line went in may still ask
+once; restart it, or choose Continue in a copy.
+
+- **Nothing you wrote is changed.** If the variable is already there, with
+  any value, yours wins. A settings file Shambles cannot read is left alone,
+  and `shambles doctor` says so.
+- **Only what Shambles added is removed.** Turning the setting off, or
+  ejecting, takes the line back out, as long as it still says what Shambles
+  wrote.
+- A symlinked `settings.json` stays a symlink, and nothing else in the file
+  changes.
+
+```bash
+shambles config set claude.chats_follow_switch false   # have open chats ask
+shambles config set claude.chats_follow_switch true    # let them carry on (the default)
+```
+
+---
+
 ## Is it safe?
 
 **It runs entirely on your machine and cannot touch your Claude or OpenAI
@@ -690,7 +723,9 @@ fresh verification email.
 Use **Eject** instead: the footer button in the window, or `x` in the
 dashboard. It leaves `~/.claude` exactly as a stock install expects, still
 signed in as your current account, with history, plugins and settings
-untouched. It removes only Shambles' own bookkeeping and never deletes a
+untouched. It removes only Shambles' own bookkeeping, and the one line it
+added to Claude Code's `settings.json` for
+[open chats](#open-claude-code-chats-after-a-switch). It never deletes a
 credentials file. Afterwards, remove the program:
 
 ```bash

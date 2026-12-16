@@ -2,6 +2,23 @@
 
 Notable changes per release. Dates are the tag date.
 
+## Unreleased
+
+### Fixed
+
+- **Open Claude Code chats carry on after a switch again.** Claude Code
+  2.1.339 started tying each chat to the account it began on, so after a
+  switch the next message in a chat that was already open was refused:
+  "Nothing was sent: This session can't continue on your current sign-in",
+  with Continue in a copy in VS Code. The first Claude Code switch now adds
+  Claude Code's documented opt-out, `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1`,
+  to the `env` block of its `settings.json`, and says so once. A value you
+  set yourself is never changed, a symlinked file stays a symlink, and
+  nothing else in the file moves. `shambles config set
+  claude.chats_follow_switch false` takes the line back out and has open
+  chats ask again; eject removes it too. `shambles doctor` says which way it
+  is set.
+
 ## 2.3.0 - 2026-11-25
 
 ### Added
